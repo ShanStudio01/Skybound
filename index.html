@@ -1,0 +1,334 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Skybound - Fantasy Arcade</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10172d;color:white;font-family:Arial,sans-serif;overflow:hidden;touch-action:manipulation}
+#game{display:block;width:100vw;height:100dvh}
+#hud{position:absolute;top:15px;left:0;width:100%;display:flex;justify-content:space-around;pointer-events:none;font-weight:bold;text-shadow:0 2px 5px #17234b}
+.stat{background:#152b50bb;border:1px solid #ffffff35;padding:9px 15px;border-radius:15px}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#08142c99;text-align:center;padding:20px}
+.panel{width:min(380px,95%);padding:27px 22px;background:linear-gradient(145deg,#243f72,#13213f);border:1px solid #91cfff66;border-radius:25px;box-shadow:0 15px 60px #0009}
+h1{font-size:42px;margin:0 0 8px;color:#ffe28a;text-shadow:0 4px 15px #f6a53b}
+p{color:#d4e7ff;line-height:1.5}
+button{border:0;border-radius:14px;padding:13px 23px;background:linear-gradient(135deg,#ffe68c,#ffae47);font-size:16px;font-weight:bold;color:#39264b;cursor:pointer;margin:5px}
+button:active{transform:scale(.96)}
+.secondary{background:#42699b;color:white}
+#power{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);background:#152b50dd;border:1px solid #ffffff55;border-radius:15px;padding:10px 18px;display:none;text-align:center;font-weight:bold}
+#pause{position:absolute;top:65px;right:15px;background:#152b50cc;color:white;border:1px solid #ffffff55;padding:10px 15px}
+.small{font-size:12px;color:#c5d9f3}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+ <div class="stat">⭐ <span id="score">0</span></div>
+ <div class="stat">🪙 <span id="coins">0</span></div>
+ <div class="stat">❤️ <span id="lives">1</span></div>
+</div>
+<button id="pause" onclick="pauseGame()">Ⅱ</button>
+<div id="power"></div>
+
+<div id="overlay">
+ <div class="panel">
+  <h1>SKYBOUND</h1>
+  <p id="message">Terbanglah melintasi langit fantasi, hindari rintangan, dan temukan kotak hadiah misterius!</p>
+  <div id="result"></div>
+  <button id="start" onclick="startGame()">MULAI BERMAIN</button>
+  <p class="small">Ketuk layar untuk terbang</p>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let W,H,scale;
+function resize(){
+ scale=Math.min(devicePixelRatio||1,2);
+ W=innerWidth;H=innerHeight;
+ canvas.width=W*scale;canvas.height=H*scale;
+ canvas.style.width=W+"px";canvas.style.height=H+"px";
+ ctx.setTransform(scale,0,0,scale,0,0);
+}
+addEventListener("resize",resize);resize();
+
+let bird,obstacles,boxes,particles;
+let score=0,coins=0,lives=1;
+let running=false,paused=false,ended=false;
+let frame=0,speed=2.7;
+let effects={},best=Number(localStorage.getItem("skyboundBest")||0);
+let stars=Array.from({length:65},()=>({x:Math.random()*1200,y:Math.random()*900,r:Math.random()*2+0.5}));
+
+function reset(){
+ bird={x:W*.25,y:H*.45,vy:0,angle:0};
+ obstacles=[];boxes=[];particles=[];
+ score=0;coins=0;lives=1;frame=0;speed=2.7;
+ effects={};ended=false;
+ updateHUD();
+}
+
+function updateHUD(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("coins").textContent=coins;
+ document.getElementById("lives").textContent=lives;
+}
+
+function startGame(){
+ reset();running=true;paused=false;
+ document.getElementById("overlay").style.display="none";
+ document.getElementById("power").style.display="none";
+}
+
+function pauseGame(){
+ if(!running)return;
+ paused=!paused;
+ document.getElementById("overlay").style.display=paused?"flex":"none";
+ document.getElementById("message").textContent=paused?"Permainan dijeda.":"";
+ document.getElementById("result").innerHTML="";
+ document.getElementById("start").textContent=paused?"LANJUTKAN":"MULAI";
+ document.getElementById("start").onclick=()=>{
+  paused=false;document.getElementById("overlay").style.display="none";
+ };
+}
+
+function flap(){
+ if(!running||paused||ended)return;
+ bird.vy=-6.2;
+ for(let i=0;i<5;i++)particles.push({x:bird.x-12,y:bird.y+5,vx:-Math.random()*2,vy:Math.random()*2-1,life:20,color:"#ffe4a1"});
+}
+canvas.addEventListener("pointerdown",e=>{e.preventDefault();flap()});
+
+function active(name){return (effects[name]||0)>frame}
+
+function addObstacle(){
+ let gap=Math.max(155,H*.25);
+ let top=90+Math.random()*(H-gap-180);
+ obstacles.push({x:W+50,top,bottom:top+gap,passed:false});
+}
+
+function addBox(){
+ let y=100+Math.random()*(H-200);
+ boxes.push({x:W+50,y,rotation:0});
+}
+
+const rewards=[
+ {name:"SPEED BOOST",rarity:"COMMON",duration:300,color:"#6cf5ff",type:"speed",weight:25},
+ {name:"MAGNET",rarity:"COMMON",duration:600,color:"#ff83d6",type:"magnet",weight:22},
+ {name:"SHIELD",rarity:"RARE",duration:600,color:"#6db8ff",type:"shield",weight:18},
+ {name:"DOUBLE COINS",rarity:"RARE",duration:600,color:"#ffdb61",type:"double",weight:15},
+ {name:"SLOW MOTION",rarity:"EPIC",duration:300,color:"#bd9cff",type:"slow",weight:9},
+ {name:"ROCKET BOOST",rarity:"EPIC",duration:100,color:"#ff975d",type:"rocket",weight:7},
+ {name:"TELEPORT",rarity:"LEGENDARY",duration:1,color:"#f3a5ff",type:"teleport",weight:3},
+ {name:"EXTRA LIFE",rarity:"LEGENDARY",duration:1,color:"#ff668d",type:"life",weight:1}
+];
+
+function getReward(){
+ let total=rewards.reduce((s,r)=>s+r.weight,0);
+ let n=Math.random()*total;
+ for(let r of rewards){n-=r.weight;if(n<=0)return r}
+ return rewards[0];
+}
+
+function collectBox(box){
+ let r=getReward();
+ if(r.type==="life")lives=Math.min(lives+1,5);
+ else if(r.type==="teleport")bird.y=Math.max(100,bird.y-130);
+ else effects[r.type]=frame+r.duration;
+ document.getElementById("power").style.display="block";
+ document.getElementById("power").innerHTML=
+ `<span style="color:${r.color}">🎁 ${r.rarity}: ${r.name}</span>`;
+ setTimeout(()=>{
+  if(!Object.values(effects).some(v=>v>frame))
+   document.getElementById("power").style.display="none";
+ },2000);
+ for(let i=0;i<16;i++)particles.push({
+  x:box.x,y:box.y,vx:(Math.random()-.5)*6,
+  vy:(Math.random()-.5)*6,life:35,color:r.color
+ });
+ updateHUD();
+}
+
+function hit(){
+ if(active("shield")||active("rocket"))return;
+ lives--;updateHUD();
+ if(lives<=0)gameOver();
+ else{
+  effects.shield=frame+100;
+  bird.vy=-5;
+ }
+}
+
+function gameOver(){
+ running=false;ended=true;
+ best=Math.max(best,score);
+ localStorage.setItem("skyboundBest",best);
+ document.getElementById("overlay").style.display="flex";
+ document.getElementById("message").textContent="Petualanganmu berakhir!";
+ document.getElementById("result").innerHTML=
+ `<h2>⭐ ${score}</h2><p>Skor terbaik: ${best}<br>🪙 Koin terkumpul: ${coins}</p>`;
+ document.getElementById("start").textContent="MAIN LAGI";
+ document.getElementById("start").onclick=startGame;
+}
+
+function circleRect(cx,cy,r,x,y,w,h){
+ let px=Math.max(x,Math.min(cx,x+w));
+ let py=Math.max(y,Math.min(cy,y+h));
+ return (cx-px)**2+(cy-py)**2<r*r;
+}
+
+function update(){
+ if(!running||paused)return;
+ frame++;
+ let slow=active("slow")?.55:1;
+ speed=(active("speed")?4.5:2.7)*slow;
+
+ if(frame%105===1)addObstacle();
+ if(frame%330===0)addBox();
+
+ bird.vy+=.28;
+ bird.y+=bird.vy;
+ bird.angle=Math.min(.7,Math.max(-.6,bird.vy*.08));
+
+ if(active("rocket")){
+  bird.vy=-2;
+  bird.x=Math.min(W*.4,bird.x+2);
+  score+=.02;
+ }
+
+ if(active("magnet")){
+  coins+=0.015;
+ }
+
+ for(let o of obstacles){
+  o.x-=speed;
+  let w=55;
+  let hitTop=circleRect(bird.x,bird.y,13,o.x,o.top-900,w,900);
+  let hitBottom=circleRect(bird.x,bird.y,13,o.x,o.bottom,w,900);
+  if((hitTop||hitBottom)&&!o.hit){o.hit=true;hit()}
+  if(!o.passed&&o.x+w<bird.x){o.passed=true;score++;updateHUD()}
+ }
+ obstacles=obstacles.filter(o=>o.x>-100);
+
+ for(let b of boxes){
+  b.x-=speed;b.rotation+=.04;
+  if(Math.hypot(bird.x-b.x,bird.y-b.y)<30&&!b.got){
+   b.got=true;collectBox(b);
+  }
+ }
+ boxes=boxes.filter(b=>b.x>-100&&!b.got);
+
+ if(active("magnet")){
+  // Magnet also attracts nearby coins when they are added in future.
+ }
+ if(bird.y>H-15||bird.y<15)hit();
+ if(bird.y>H-10)bird.y=H-10;
+ if(bird.y<10)bird.y=10;
+
+ for(let p of particles){p.x+=p.vx;p.y+=p.vy;p.life--}
+ particles=particles.filter(p=>p.life>0);
+}
+
+function background(){
+ let g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,"#182d65");g.addColorStop(.55,"#397db2");g.addColorStop(1,"#f6bd91");
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+ for(let s of stars){
+  ctx.globalAlpha=.3+Math.sin(frame*.04+s.x)*.25;
+  ctx.fillStyle="white";ctx.beginPath();ctx.arc(s.x%W,s.y%H,s.r,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+
+ // Matahari
+ let sun=ctx.createRadialGradient(W*.77,H*.23,5,W*.77,H*.23,90);
+ sun.addColorStop(0,"#fff6c6");sun.addColorStop(1,"#ffe8a000");
+ ctx.fillStyle=sun;ctx.fillRect(W*.77-100,H*.23-100,200,200);
+
+ // Awan
+ for(let i=0;i<6;i++){
+  let x=((i*220-frame*.25)%(W+250)+W+250)%(W+250)-100;
+  let y=H*.2+(i%3)*65;
+  ctx.fillStyle="#ffffff28";
+  ctx.beginPath();ctx.arc(x,y,22,0,7);ctx.arc(x+24,y-8,30,0,7);ctx.arc(x+52,y,22,0,7);ctx.fill();
+ }
+
+ // Pulau jauh
+ for(let i=0;i<4;i++){
+  let x=((i*270-frame*.5)%(W+300)+W+300)%(W+300)-120;
+  let y=H*.75+(i%2)*35;
+  ctx.fillStyle="#263f72";
+  ctx.beginPath();ctx.moveTo(x-75,y);ctx.lineTo(x-35,y-45);ctx.lineTo(x+30,y-42);ctx.lineTo(x+80,y);ctx.lineTo(x+25,y+65);ctx.lineTo(x-25,y+70);ctx.fill();
+ }
+}
+
+function drawBird(){
+ ctx.save();
+ ctx.translate(bird.x,bird.y);ctx.rotate(bird.angle);
+ // sayap
+ ctx.fillStyle="#ffbe68";
+ ctx.beginPath();ctx.ellipse(-5,5,15,8,Math.sin(frame*.3)*.6,0,Math.PI*2);ctx.fill();
+ // badan
+ let grad=ctx.createLinearGradient(-15,-15,15,15);
+ grad.addColorStop(0,"#fff0a5");grad.addColorStop(1,"#ff963e");
+ ctx.fillStyle=grad;
+ ctx.beginPath();ctx.ellipse(0,0,18,14,0,0,Math.PI*2);ctx.fill();
+ // mata
+ ctx.fillStyle="#34284c";ctx.beginPath();ctx.arc(9,-5,2.5,0,7);ctx.fill();
+ ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(10,-6,1,0,7);ctx.fill();
+ // paruh
+ ctx.fillStyle="#ffdb61";ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(25,4);ctx.lineTo(14,7);ctx.fill();
+ // efek shield
+ if(active("shield")){
+  ctx.strokeStyle="#83dcff";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,0,26+Math.sin(frame*.2)*3,0,7);ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ background();
+
+ for(let o of obstacles){
+  let w=55;
+  let gr=ctx.createLinearGradient(o.x,0,o.x+w,0);
+  gr.addColorStop(0,"#247d8e");gr.addColorStop(.5,"#64d6d0");gr.addColorStop(1,"#245c89");
+  ctx.fillStyle=gr;
+  roundRect(o.x,o.top-900,w,900,13);
+  roundRect(o.x,o.bottom,w,900,13);
+  ctx.fillStyle="#b3ffff";
+  roundRect(o.x-5,o.top-20,w+10,20,7);
+  roundRect(o.x-5,o.bottom,w+10,20,7);
+ }
+
+ for(let b of boxes){
+  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rotation);
+  ctx.shadowColor="#ffe77b";ctx.shadowBlur=20;
+  ctx.fillStyle="#f4ae45";roundRect(-14,-14,28,28,5);
+  ctx.shadowBlur=0;
+  ctx.fillStyle="#fff0a5";ctx.fillRect(-3,-14,6,28);ctx.fillRect(-14,-3,28,6);
+  ctx.restore();
+ }
+ drawBird();
+
+ for(let p of particles){
+  ctx.globalAlpha=p.life/35;ctx.fillStyle=p.color;
+  ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+}
+
+function roundRect(x,y,w,h,r){
+ ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+}
+
+function loop(){update();draw();requestAnimationFrame(loop)}
+reset();loop();
+</script>
+</body>
+</html>
