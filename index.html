@@ -3,332 +3,455 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Skybound - Fantasy Arcade</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Skybound | Fantasy Arcade</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#10172d;color:white;font-family:Arial,sans-serif;overflow:hidden;touch-action:manipulation}
-#game{display:block;width:100vw;height:100dvh}
-#hud{position:absolute;top:15px;left:0;width:100%;display:flex;justify-content:space-around;pointer-events:none;font-weight:bold;text-shadow:0 2px 5px #17234b}
-.stat{background:#152b50bb;border:1px solid #ffffff35;padding:9px 15px;border-radius:15px}
-#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#08142c99;text-align:center;padding:20px}
-.panel{width:min(380px,95%);padding:27px 22px;background:linear-gradient(145deg,#243f72,#13213f);border:1px solid #91cfff66;border-radius:25px;box-shadow:0 15px 60px #0009}
-h1{font-size:42px;margin:0 0 8px;color:#ffe28a;text-shadow:0 4px 15px #f6a53b}
-p{color:#d4e7ff;line-height:1.5}
-button{border:0;border-radius:14px;padding:13px 23px;background:linear-gradient(135deg,#ffe68c,#ffae47);font-size:16px;font-weight:bold;color:#39264b;cursor:pointer;margin:5px}
-button:active{transform:scale(.96)}
-.secondary{background:#42699b;color:white}
-#power{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);background:#152b50dd;border:1px solid #ffffff55;border-radius:15px;padding:10px 18px;display:none;text-align:center;font-weight:bold}
-#pause{position:absolute;top:65px;right:15px;background:#152b50cc;color:white;border:1px solid #ffffff55;padding:10px 15px}
-.small{font-size:12px;color:#c5d9f3}
+body{margin:0;background:#101b38;color:white;font-family:Arial,sans-serif;overflow:hidden;touch-action:manipulation}
+button{border:0;cursor:pointer;font-weight:bold;font-size:15px;border-radius:13px;padding:13px 18px;color:#193052;background:linear-gradient(135deg,#fff0a9,#ffbd57);box-shadow:0 4px 0 #b87936;transition:.15s}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #b87936}
+button.secondary{background:linear-gradient(135deg,#5479b8,#315184);color:white;box-shadow:0 4px 0 #20385e}
+button.dark{background:#243c62;color:white;box-shadow:0 4px 0 #142744}
+button:disabled{opacity:.4;cursor:not-allowed}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;top:12px;left:0;right:0;display:none;justify-content:space-between;padding:0 12px;pointer-events:none;z-index:2}
+.huditem{background:#10294ddd;border:1px solid #ffffff44;border-radius:13px;padding:9px 12px;font-size:14px;font-weight:bold;text-shadow:0 2px 4px #000}
+#pauseBtn{position:absolute;right:12px;top:67px;display:none;z-index:3;padding:10px 15px}
+#effect{position:absolute;top:112px;left:50%;transform:translateX(-50%);display:none;background:#142c50e8;border:1px solid #ffffff55;border-radius:20px;padding:9px 15px;font-size:13px;font-weight:bold;z-index:2;white-space:nowrap}
+#screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(#07142c55,#07142caa);z-index:5;overflow:auto}
+.panel{width:min(410px,100%);max-height:94dvh;overflow:auto;background:linear-gradient(155deg,#294b7e,#172c50 75%);border:1px solid #a9d8ff66;border-radius:25px;padding:25px 20px;text-align:center;box-shadow:0 20px 70px #0009}
+.logo{font-size:clamp(39px,11vw,58px);font-weight:1000;letter-spacing:-3px;font-style:italic;color:#fff;text-shadow:0 3px 0 #55b9ee,0 7px 0 #164a8e,0 12px 20px #0008;margin:0}
+.subtitle{font-size:11px;letter-spacing:3px;color:#bce9ff;margin:5px 0 18px}
+.desc{font-size:13px;line-height:1.6;color:#d8eaff;margin:12px 0 20px}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.menu button:first-child{grid-column:span 2;font-size:18px;padding:16px}
+.full{width:100%;margin-top:10px}
+h2{margin:0 0 15px;color:#ffe39a;font-size:25px}
+.card{background:#ffffff12;border:1px solid #ffffff25;border-radius:14px;padding:12px;margin:9px 0;text-align:left}
+.card strong{display:block;margin-bottom:5px}
+.card small{color:#c9dcf2;line-height:1.5}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pill{display:inline-block;background:#ffffff18;border:1px solid #ffffff33;padding:6px 10px;border-radius:20px;font-size:12px}
+#toast{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);background:#122d50ed;padding:12px 18px;border-radius:14px;border:1px solid #ffffff44;z-index:8;display:none;text-align:center;font-size:13px;white-space:nowrap}
+#tapHint{position:absolute;bottom:20px;left:0;right:0;text-align:center;color:#fff9;font-size:12px;pointer-events:none}
 </style>
 </head>
 <body>
+
 <canvas id="game"></canvas>
 
 <div id="hud">
- <div class="stat">⭐ <span id="score">0</span></div>
- <div class="stat">🪙 <span id="coins">0</span></div>
- <div class="stat">❤️ <span id="lives">1</span></div>
+ <div class="huditem">⭐ <span id="score">0</span></div>
+ <div class="huditem">🪙 <span id="coins">0</span></div>
+ <div class="huditem">❤️ <span id="lives">1</span></div>
 </div>
-<button id="pause" onclick="pauseGame()">Ⅱ</button>
-<div id="power"></div>
 
-<div id="overlay">
- <div class="panel">
-  <h1>SKYBOUND</h1>
-  <p id="message">Terbanglah melintasi langit fantasi, hindari rintangan, dan temukan kotak hadiah misterius!</p>
-  <div id="result"></div>
-  <button id="start" onclick="startGame()">MULAI BERMAIN</button>
-  <p class="small">Ketuk layar untuk terbang</p>
- </div>
+<button id="pauseBtn" class="secondary" onclick="pauseGame()">Ⅱ</button>
+<div id="effect"></div>
+<div id="tapHint" style="display:none">KETUK LAYAR UNTUK TERBANG</div>
+
+<div id="screen">
+ <div class="panel" id="panel"></div>
 </div>
+<div id="toast"></div>
 
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
-let W,H,scale;
+let W,H,D;
 function resize(){
- scale=Math.min(devicePixelRatio||1,2);
  W=innerWidth;H=innerHeight;
- canvas.width=W*scale;canvas.height=H*scale;
- canvas.style.width=W+"px";canvas.style.height=H+"px";
- ctx.setTransform(scale,0,0,scale,0,0);
+ D=Math.min(devicePixelRatio||1,2);
+ canvas.width=W*D;canvas.height=H*D;
+ ctx.setTransform(D,0,0,D,0,0);
 }
 addEventListener("resize",resize);resize();
 
-let bird,obstacles,boxes,particles;
-let score=0,coins=0,lives=1;
-let running=false,paused=false,ended=false;
-let frame=0,speed=2.7;
-let effects={},best=Number(localStorage.getItem("skyboundBest")||0);
-let stars=Array.from({length:65},()=>({x:Math.random()*1200,y:Math.random()*900,r:Math.random()*2+0.5}));
+const $=id=>document.getElementById(id);
+const read=(key,def)=>{try{return JSON.parse(localStorage.getItem(key))??def}catch{return def}};
+let best=Number(localStorage.getItem("skyBest")||0);
+let bank=Number(localStorage.getItem("skyCoins")||0);
+let owned=read("skyOwned",["gold"]);
+let selected=localStorage.getItem("skySkin")||"gold";
+let settings=read("skySettings",{particles:true});
+let missionClaimed=read("skyMissionClaimed",[]);
+let games=Number(localStorage.getItem("skyGames")||0);
+let totalBoxes=Number(localStorage.getItem("skyBoxes")||0);
 
-function reset(){
- bird={x:W*.25,y:H*.45,vy:0,angle:0};
- obstacles=[];boxes=[];particles=[];
- score=0;coins=0;lives=1;frame=0;speed=2.7;
- effects={};ended=false;
- updateHUD();
+const skins=[
+ {id:"gold",name:"Golden Dawn",price:0,a:"#fff0a0",b:"#ff9c38"},
+ {id:"blue",name:"Sky Spirit",price:100,a:"#c6f5ff",b:"#319bfa"},
+ {id:"pink",name:"Pink Cloud",price:180,a:"#ffd5f2",b:"#ed73c0"},
+ {id:"purple",name:"Mystic Star",price:250,a:"#e7caff",b:"#9464ed"},
+ {id:"green",name:"Emerald Wind",price:350,a:"#d6ffbd",b:"#54b96b"}
+];
+
+let mode="menu",frame=0,score=0,runCoins=0,lives=1;
+let bird,obstacles,boxes,particles,effects;
+let speed=2.6,lastObstacle=0,lastBox=0;
+let toastTimer;
+
+function show(html){
+ $("panel").innerHTML=html;
+ $("screen").style.display="flex";
 }
-
-function updateHUD(){
- document.getElementById("score").textContent=score;
- document.getElementById("coins").textContent=coins;
- document.getElementById("lives").textContent=lives;
+function hide(){ $("screen").style.display="none"; }
+function toast(t){
+ $("toast").textContent=t;
+ $("toast").style.display="block";
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>$("toast").style.display="none",2200);
+}
+function save(){
+ localStorage.setItem("skyCoins",bank);
+ localStorage.setItem("skyOwned",JSON.stringify(owned));
+ localStorage.setItem("skySkin",selected);
+}
+function menu(){
+ mode="menu";
+ $("hud").style.display="none";
+ $("pauseBtn").style.display="none";
+ $("effect").style.display="none";
+ $("tapHint").style.display="none";
+ show(`
+ <div class="logo">SKYBOUND</div>
+ <div class="subtitle">FLY BEYOND THE CLOUDS</div>
+ <p class="desc">Jelajahi langit fantasi, hindari rintangan, kumpulkan koin, dan temukan hadiah misterius!</p>
+ <div class="menu">
+ <button onclick="startGame()">▶ PLAY</button>
+ <button class="secondary" onclick="shop()">🛍 SHOP</button>
+ <button class="secondary" onclick="missions()">🏆 MISSIONS</button>
+ <button class="secondary" onclick="settingsPage()">⚙ SETTINGS</button>
+ <button class="dark" onclick="showBest()">⭐ BEST SCORE</button>
+ </div>
+ <p class="desc">🪙 ${bank} koin tersimpan &nbsp; | &nbsp; ⭐ ${best} skor terbaik</p>
+ <div class="pill">PREMIUM 2D FANTASY ARCADE</div>
+ `);
+}
+function showBest(){
+ show(`<h2>🏆 BEST SCORE</h2>
+ <div style="font-size:52px;color:#ffe69a;font-weight:bold">${best}</div>
+ <p class="desc">Skor terbaik yang pernah kamu capai.</p>
+ <button class="full" onclick="menu()">KEMBALI</button>`);
+}
+function shop(){
+ mode="shop";
+ let html=`<h2>🛍 SKY SHOP</h2><p class="desc">Pilih penampilan burungmu.</p>
+ <div class="pill">🪙 ${bank} koin</div>`;
+ for(let s of skins){
+  let isOwned=owned.includes(s.id);
+  let active=selected===s.id;
+  html+=`<div class="card"><div class="row">
+   <div><strong>${s.name}</strong><small>${s.price===0?"Gratis":s.price+" koin"}</small></div>
+   <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,${s.a},${s.b});border:2px solid white"></div>
+   </div><button class="full ${active?"dark":"secondary"}" onclick="chooseSkin('${s.id}')">${active?"DIPAKAI":isOwned?"GUNAKAN": "BELI"}</button></div>`;
+ }
+ html+=`<button class="full" onclick="menu()">KEMBALI</button>`;
+ show(html);
+}
+function chooseSkin(id){
+ let s=skins.find(x=>x.id===id);
+ if(owned.includes(id)){selected=id;save();shop();return}
+ if(bank<s.price){toast("Koin belum cukup!");return}
+ bank-=s.price;owned.push(id);selected=id;save();shop();toast("Skin berhasil dibeli!");
+}
+function missions(){
+ mode="missions";
+ let list=[
+  {id:"m1",name:"Penerbang Pemula",desc:"Mainkan 1 permainan.",goal:games,need:1,reward:30},
+  {id:"m2",name:"Pemburu Hadiah",desc:"Ambil 3 kotak hadiah.",goal:totalBoxes,need:3,reward:50},
+  {id:"m3",name:"Penjelajah Langit",desc:"Capai skor 15 dalam satu permainan.",goal:best,need:15,reward:70}
+ ];
+ let html=`<h2>🏆 MISSIONS</h2><p class="desc">Selesaikan misi untuk mendapatkan koin.</p>`;
+ for(let m of list){
+  let done=m.goal>=m.need;
+  let claimed=missionClaimed.includes(m.id);
+  html+=`<div class="card"><strong>${m.name}</strong><small>${m.desc}</small>
+  <p style="font-size:12px">Progress: ${Math.min(m.goal,m.need)} / ${m.need}</p>
+  <button class="full ${claimed?"dark":"secondary"}" ${!done||claimed?"disabled":""} onclick="claimMission('${m.id}',${m.reward})">${claimed?"SUDAH DIAMBIL":done?"AMBIL "+m.reward+" KOIN":"BELUM SELESAI"}</button></div>`;
+ }
+ html+=`<button class="full" onclick="menu()">KEMBALI</button>`;
+ show(html);
+}
+function claimMission(id,reward){
+ if(missionClaimed.includes(id))return;
+ missionClaimed.push(id);bank+=reward;
+ localStorage.setItem("skyMissionClaimed",JSON.stringify(missionClaimed));
+ save();missions();toast("+"+reward+" koin!");
+}
+function settingsPage(){
+ mode="settings";
+ show(`<h2>⚙ SETTINGS</h2>
+ <div class="card"><div class="row"><strong>Efek partikel</strong>
+ <button class="secondary" onclick="toggleParticles()">${settings.particles?"ON":"OFF"}</button></div>
+ <small>Menampilkan efek cahaya dan partikel selama bermain.</small></div>
+ <button class="full" onclick="menu()">KEMBALI</button>`);
+}
+function toggleParticles(){
+ settings.particles=!settings.particles;
+ localStorage.setItem("skySettings",JSON.stringify(settings));
+ settingsPage();
 }
 
 function startGame(){
- reset();running=true;paused=false;
- document.getElementById("overlay").style.display="none";
- document.getElementById("power").style.display="none";
+ mode="game";frame=0;score=0;runCoins=0;lives=1;
+ speed=2.6;
+ bird={x:W*.25,y:H*.45,vy:0};
+ obstacles=[];boxes=[];particles=[];effects={};
+ lastObstacle=0;lastBox=0;
+ $("score").textContent=0;$("coins").textContent=0;$("lives").textContent=1;
+ $("hud").style.display="flex";
+ $("pauseBtn").style.display="block";
+ $("effect").style.display="none";
+ $("tapHint").style.display="block";
+ hide();
+ flap();
 }
-
 function pauseGame(){
- if(!running)return;
- paused=!paused;
- document.getElementById("overlay").style.display=paused?"flex":"none";
- document.getElementById("message").textContent=paused?"Permainan dijeda.":"";
- document.getElementById("result").innerHTML="";
- document.getElementById("start").textContent=paused?"LANJUTKAN":"MULAI";
- document.getElementById("start").onclick=()=>{
-  paused=false;document.getElementById("overlay").style.display="none";
- };
+ if(mode!=="game")return;
+ mode="pause";
+ $("tapHint").style.display="none";
+ show(`<h2>Ⅱ PAUSED</h2><p class="desc">Permainan dijeda.</p>
+ <button class="full" onclick="resumeGame()">▶ LANJUTKAN</button>
+ <button class="full secondary" onclick="startGame()">↻ ULANGI</button>
+ <button class="full dark" onclick="menu()">⌂ MENU UTAMA</button>`);
 }
-
+function resumeGame(){
+ mode="game";hide();$("tapHint").style.display="block";
+}
 function flap(){
- if(!running||paused||ended)return;
- bird.vy=-6.2;
- for(let i=0;i<5;i++)particles.push({x:bird.x-12,y:bird.y+5,vx:-Math.random()*2,vy:Math.random()*2-1,life:20,color:"#ffe4a1"});
+ if(mode!=="game")return;
+ bird.vy=-6.3;
+ if(settings.particles){
+  for(let i=0;i<5;i++)particles.push({
+   x:bird.x-10,y:bird.y+5,vx:-Math.random()*2,
+   vy:Math.random()*2-1,life:20,color:"#ffe9a0"
+  });
+ }
 }
-canvas.addEventListener("pointerdown",e=>{e.preventDefault();flap()});
+canvas.addEventListener("pointerdown",e=>{
+ if(mode==="game"){e.preventDefault();flap()}
+});
+addEventListener("keydown",e=>{
+ if(e.code==="Space"||e.code==="ArrowUp"){
+  e.preventDefault();flap();
+ }
+ if(e.code==="Escape"&&mode==="game")pauseGame();
+});
 
-function active(name){return (effects[name]||0)>frame}
-
+function active(k){return (effects[k]||0)>frame}
 function addObstacle(){
- let gap=Math.max(155,H*.25);
- let top=90+Math.random()*(H-gap-180);
- obstacles.push({x:W+50,top,bottom:top+gap,passed:false});
+ let gap=Math.max(185,Math.min(220,H*.31));
+ let margin=75;
+ let top=margin+Math.random()*(H-gap-margin*2);
+ obstacles.push({x:W+60,top,bottom:top+gap,w:55,hit:false,passed:false});
 }
-
 function addBox(){
- let y=100+Math.random()*(H-200);
- boxes.push({x:W+50,y,rotation:0});
+ // Pilih rintangan terdekat yang belum dilewati.
+ let next=obstacles.find(o=>o.x>bird.x+20 && o.x<W+100);
+ if(!next)return;
+ let gap=next.bottom-next.top;
+ if(gap<170)return;
+ // Kotak berada tepat di tengah jalur kosong, bukan di dinding rintangan.
+ boxes.push({
+  x:next.x+next.w/2,
+  y:(next.top+next.bottom)/2,
+  size:22,rotation:0,got:false
+ });
 }
-
 const rewards=[
- {name:"SPEED BOOST",rarity:"COMMON",duration:300,color:"#6cf5ff",type:"speed",weight:25},
- {name:"MAGNET",rarity:"COMMON",duration:600,color:"#ff83d6",type:"magnet",weight:22},
- {name:"SHIELD",rarity:"RARE",duration:600,color:"#6db8ff",type:"shield",weight:18},
- {name:"DOUBLE COINS",rarity:"RARE",duration:600,color:"#ffdb61",type:"double",weight:15},
- {name:"SLOW MOTION",rarity:"EPIC",duration:300,color:"#bd9cff",type:"slow",weight:9},
- {name:"ROCKET BOOST",rarity:"EPIC",duration:100,color:"#ff975d",type:"rocket",weight:7},
- {name:"TELEPORT",rarity:"LEGENDARY",duration:1,color:"#f3a5ff",type:"teleport",weight:3},
- {name:"EXTRA LIFE",rarity:"LEGENDARY",duration:1,color:"#ff668d",type:"life",weight:1}
+ {name:"SPEED BOOST",rarity:"COMMON",type:"speed",duration:300,color:"#69eaff",weight:23,icon:"⚡"},
+ {name:"MAGNET",rarity:"COMMON",type:"magnet",duration:600,color:"#ff9be0",weight:20,icon:"🧲"},
+ {name:"SHIELD",rarity:"RARE",type:"shield",duration:600,color:"#75caff",weight:18,icon:"🛡️"},
+ {name:"DOUBLE COINS",rarity:"RARE",type:"double",duration:600,color:"#ffe16b",weight:15,icon:"🪙"},
+ {name:"SLOW MOTION",rarity:"EPIC",type:"slow",duration:300,color:"#c9a0ff",weight:10,icon:"⏳"},
+ {name:"ROCKET BOOST",rarity:"EPIC",type:"rocket",duration:100,color:"#ff9a62",weight:8,icon:"🚀"},
+ {name:"TELEPORT",rarity:"LEGENDARY",type:"teleport",duration:1,color:"#e5a4ff",weight:4,icon:"🌀"},
+ {name:"EXTRA LIFE",rarity:"LEGENDARY",type:"life",duration:1,color:"#ff779d",weight:2,icon:"❤️"}
 ];
-
-function getReward(){
- let total=rewards.reduce((s,r)=>s+r.weight,0);
- let n=Math.random()*total;
+function randomReward(){
+ let total=rewards.reduce((a,r)=>a+r.weight,0),n=Math.random()*total;
  for(let r of rewards){n-=r.weight;if(n<=0)return r}
  return rewards[0];
 }
-
-function collectBox(box){
- let r=getReward();
- if(r.type==="life")lives=Math.min(lives+1,5);
- else if(r.type==="teleport")bird.y=Math.max(100,bird.y-130);
- else effects[r.type]=frame+r.duration;
- document.getElementById("power").style.display="block";
- document.getElementById("power").innerHTML=
- `<span style="color:${r.color}">🎁 ${r.rarity}: ${r.name}</span>`;
- setTimeout(()=>{
-  if(!Object.values(effects).some(v=>v>frame))
-   document.getElementById("power").style.display="none";
- },2000);
- for(let i=0;i<16;i++)particles.push({
-  x:box.x,y:box.y,vx:(Math.random()-.5)*6,
-  vy:(Math.random()-.5)*6,life:35,color:r.color
+function collectBox(b){
+ b.got=true;totalBoxes++;
+ localStorage.setItem("skyBoxes",totalBoxes);
+ let r=randomReward();
+ if(r.type==="life")lives=Math.min(5,lives+1);
+ else if(r.type==="teleport"){
+  // Teleport hanya maju sedikit, tanpa menembus dinding.
+  bird.y=Math.max(65,Math.min(H-65,bird.y-45));
+  obstacles.forEach(o=>{if(o.x>bird.x)o.x-=Math.min(65,Math.max(0,o.x-bird.x-100))});
+ }else effects[r.type]=frame+r.duration;
+ $("effect").style.display="block";
+ $("effect").textContent=r.icon+" "+r.rarity+" · "+r.name;
+ $("lives").textContent=lives;
+ if(settings.particles)for(let i=0;i<22;i++)particles.push({
+  x:b.x,y:b.y,vx:(Math.random()-.5)*6,vy:(Math.random()-.5)*6,
+  life:35,color:r.color
  });
- updateHUD();
+ setTimeout(()=>{if(mode==="game")$("effect").style.display="none"},2300);
 }
-
 function hit(){
  if(active("shield")||active("rocket"))return;
- lives--;updateHUD();
+ if(bird.invulnerable>frame)return;
+ lives--;bird.invulnerable=frame+90;
+ $("lives").textContent=lives;
  if(lives<=0)gameOver();
- else{
-  effects.shield=frame+100;
-  bird.vy=-5;
- }
+ else bird.vy=-5;
 }
-
 function gameOver(){
- running=false;ended=true;
+ mode="over";
+ $("tapHint").style.display="none";
+ $("hud").style.display="none";
+ $("pauseBtn").style.display="none";
+ bank+=runCoins;
  best=Math.max(best,score);
- localStorage.setItem("skyboundBest",best);
- document.getElementById("overlay").style.display="flex";
- document.getElementById("message").textContent="Petualanganmu berakhir!";
- document.getElementById("result").innerHTML=
- `<h2>⭐ ${score}</h2><p>Skor terbaik: ${best}<br>🪙 Koin terkumpul: ${coins}</p>`;
- document.getElementById("start").textContent="MAIN LAGI";
- document.getElementById("start").onclick=startGame;
+ localStorage.setItem("skyBest",best);
+ localStorage.setItem("skyGames",++games);
+ save();
+ show(`<h2>🌙 GAME OVER</h2>
+ <div style="font-size:42px;color:#ffe49c;font-weight:bold">${score}</div>
+ <p class="desc">SKOR AKHIR</p>
+ <div class="card"><div class="row"><span>🪙 Koin didapat</span><strong>+${runCoins}</strong></div>
+ <div class="row"><span>⭐ Skor terbaik</span><strong>${best}</strong></div></div>
+ <button class="full" onclick="startGame()">↻ MAIN LAGI</button>
+ <button class="full secondary" onclick="menu()">⌂ MENU UTAMA</button>`);
 }
-
 function circleRect(cx,cy,r,x,y,w,h){
  let px=Math.max(x,Math.min(cx,x+w));
  let py=Math.max(y,Math.min(cy,y+h));
  return (cx-px)**2+(cy-py)**2<r*r;
 }
-
 function update(){
- if(!running||paused)return;
+ if(mode!=="game")return;
  frame++;
  let slow=active("slow")?.55:1;
- speed=(active("speed")?4.5:2.7)*slow;
-
- if(frame%105===1)addObstacle();
- if(frame%330===0)addBox();
-
- bird.vy+=.28;
+ speed=(active("speed")?4.3:2.6)*slow;
+ if(frame-lastObstacle>125){addObstacle();lastObstacle=frame}
+ if(frame-lastBox>360){
+  addBox();lastBox=frame;
+ }
+ bird.vy+=.29;
  bird.y+=bird.vy;
- bird.angle=Math.min(.7,Math.max(-.6,bird.vy*.08));
-
  if(active("rocket")){
-  bird.vy=-2;
-  bird.x=Math.min(W*.4,bird.x+2);
-  score+=.02;
+  bird.vy=-1.8;
+  bird.x=Math.min(W*.42,bird.x+1.5);
  }
-
- if(active("magnet")){
-  coins+=0.015;
- }
-
  for(let o of obstacles){
   o.x-=speed;
-  let w=55;
-  let hitTop=circleRect(bird.x,bird.y,13,o.x,o.top-900,w,900);
-  let hitBottom=circleRect(bird.x,bird.y,13,o.x,o.bottom,w,900);
-  if((hitTop||hitBottom)&&!o.hit){o.hit=true;hit()}
-  if(!o.passed&&o.x+w<bird.x){o.passed=true;score++;updateHUD()}
- }
- obstacles=obstacles.filter(o=>o.x>-100);
-
- for(let b of boxes){
-  b.x-=speed;b.rotation+=.04;
-  if(Math.hypot(bird.x-b.x,bird.y-b.y)<30&&!b.got){
-   b.got=true;collectBox(b);
+  let topHit=circleRect(bird.x,bird.y,13,o.x,o.top-1000,o.w,1000);
+  let bottomHit=circleRect(bird.x,bird.y,13,o.x,o.bottom,o.w,1000);
+  if((topHit||bottomHit)&&!o.hit){
+   o.hit=true;hit();
+  }
+  if(!o.passed&&o.x+o.w<bird.x){
+   o.passed=true;score++;
+   $("score").textContent=score;
   }
  }
- boxes=boxes.filter(b=>b.x>-100&&!b.got);
-
- if(active("magnet")){
-  // Magnet also attracts nearby coins when they are added in future.
+ obstacles=obstacles.filter(o=>o.x>-100);
+ for(let b of boxes){
+  b.x-=speed;b.rotation+=.035;
+  // Kotak kecil dan hanya berada di jalur kosong.
+  if(!b.got&&Math.hypot(bird.x-b.x,bird.y-b.y)<29)collectBox(b);
  }
- if(bird.y>H-15||bird.y<15)hit();
- if(bird.y>H-10)bird.y=H-10;
- if(bird.y<10)bird.y=10;
-
+ boxes=boxes.filter(b=>b.x>-100&&!b.got);
+ if(bird.y>H-20||bird.y<20)hit();
+ bird.y=Math.max(15,Math.min(H-15,bird.y));
+ if(active("magnet")&&frame%12===0){
+  runCoins++;
+ }
  for(let p of particles){p.x+=p.vx;p.y+=p.vy;p.life--}
  particles=particles.filter(p=>p.life>0);
+ $("coins").textContent=runCoins;
 }
-
+function round(x,y,w,h,r){
+ ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+}
 function background(){
  let g=ctx.createLinearGradient(0,0,0,H);
- g.addColorStop(0,"#182d65");g.addColorStop(.55,"#397db2");g.addColorStop(1,"#f6bd91");
+ g.addColorStop(0,"#14275a");g.addColorStop(.55,"#3885b5");g.addColorStop(1,"#f4bb9a");
  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-
- for(let s of stars){
-  ctx.globalAlpha=.3+Math.sin(frame*.04+s.x)*.25;
-  ctx.fillStyle="white";ctx.beginPath();ctx.arc(s.x%W,s.y%H,s.r,0,Math.PI*2);ctx.fill();
+ // Stars
+ for(let i=0;i<55;i++){
+  let x=(i*137-frame*.18+W*5)%(W);
+  let y=(i*79)%Math.max(H,1);
+  ctx.globalAlpha=.25+Math.sin(frame*.04+i)*.2;
+  ctx.fillStyle="white";ctx.beginPath();ctx.arc(x,y,1.4,0,7);ctx.fill();
  }
  ctx.globalAlpha=1;
-
- // Matahari
- let sun=ctx.createRadialGradient(W*.77,H*.23,5,W*.77,H*.23,90);
- sun.addColorStop(0,"#fff6c6");sun.addColorStop(1,"#ffe8a000");
- ctx.fillStyle=sun;ctx.fillRect(W*.77-100,H*.23-100,200,200);
-
- // Awan
- for(let i=0;i<6;i++){
-  let x=((i*220-frame*.25)%(W+250)+W+250)%(W+250)-100;
+ // Sun
+ let sun=ctx.createRadialGradient(W*.77,H*.2,5,W*.77,H*.2,95);
+ sun.addColorStop(0,"#fff9d4");sun.addColorStop(1,"#ffe6a000");
+ ctx.fillStyle=sun;ctx.fillRect(W*.77-100,H*.2-100,200,200);
+ // Clouds
+ for(let i=0;i<7;i++){
+  let x=(i*190-frame*.3+W*4)%(W+180)-80;
   let y=H*.2+(i%3)*65;
-  ctx.fillStyle="#ffffff28";
-  ctx.beginPath();ctx.arc(x,y,22,0,7);ctx.arc(x+24,y-8,30,0,7);ctx.arc(x+52,y,22,0,7);ctx.fill();
+  ctx.fillStyle="#ffffff30";
+  ctx.beginPath();ctx.arc(x,y,21,0,7);ctx.arc(x+24,y-9,29,0,7);ctx.arc(x+51,y,21,0,7);ctx.fill();
  }
-
- // Pulau jauh
+ // Floating islands
  for(let i=0;i<4;i++){
-  let x=((i*270-frame*.5)%(W+300)+W+300)%(W+300)-120;
-  let y=H*.75+(i%2)*35;
-  ctx.fillStyle="#263f72";
-  ctx.beginPath();ctx.moveTo(x-75,y);ctx.lineTo(x-35,y-45);ctx.lineTo(x+30,y-42);ctx.lineTo(x+80,y);ctx.lineTo(x+25,y+65);ctx.lineTo(x-25,y+70);ctx.fill();
+  let x=(i*280-frame*.48+W*4)%(W+200)-80;
+  let y=H*.76+(i%2)*30;
+  ctx.fillStyle="#263e70";
+  ctx.beginPath();ctx.moveTo(x-70,y);ctx.lineTo(x-35,y-40);ctx.lineTo(x+30,y-42);ctx.lineTo(x+80,y);ctx.lineTo(x+25,y+55);ctx.lineTo(x-25,y+65);ctx.fill();
  }
 }
-
 function drawBird(){
- ctx.save();
- ctx.translate(bird.x,bird.y);ctx.rotate(bird.angle);
- // sayap
- ctx.fillStyle="#ffbe68";
- ctx.beginPath();ctx.ellipse(-5,5,15,8,Math.sin(frame*.3)*.6,0,Math.PI*2);ctx.fill();
- // badan
+ let skin=skins.find(s=>s.id===selected)||skins[0];
+ ctx.save();ctx.translate(bird.x,bird.y);ctx.rotate(Math.min(.65,Math.max(-.6,bird.vy*.08)));
+ ctx.fillStyle=skin.b;
+ ctx.beginPath();ctx.ellipse(-5,5,14,8,Math.sin(frame*.3)*.5,0,7);ctx.fill();
  let grad=ctx.createLinearGradient(-15,-15,15,15);
- grad.addColorStop(0,"#fff0a5");grad.addColorStop(1,"#ff963e");
- ctx.fillStyle=grad;
- ctx.beginPath();ctx.ellipse(0,0,18,14,0,0,Math.PI*2);ctx.fill();
- // mata
+ grad.addColorStop(0,skin.a);grad.addColorStop(1,skin.b);
+ ctx.fillStyle=grad;ctx.beginPath();ctx.ellipse(0,0,18,14,0,0,7);ctx.fill();
  ctx.fillStyle="#34284c";ctx.beginPath();ctx.arc(9,-5,2.5,0,7);ctx.fill();
- ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(10,-6,1,0,7);ctx.fill();
- // paruh
- ctx.fillStyle="#ffdb61";ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(25,4);ctx.lineTo(14,7);ctx.fill();
- // efek shield
- if(active("shield")){
-  ctx.strokeStyle="#83dcff";ctx.lineWidth=3;
-  ctx.beginPath();ctx.arc(0,0,26+Math.sin(frame*.2)*3,0,7);ctx.stroke();
+ ctx.fillStyle="white";ctx.beginPath();ctx.arc(10,-6,1,0,7);ctx.fill();
+ ctx.fillStyle="#ffdc67";ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(25,4);ctx.lineTo(14,7);ctx.fill();
+ if(active("shield")||active("rocket")){
+  ctx.strokeStyle=active("shield")?"#7de3ff":"#ffb86a";
+  ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,26+Math.sin(frame*.2)*3,0,7);ctx.stroke();
  }
  ctx.restore();
 }
-
 function draw(){
- ctx.clearRect(0,0,W,H);
- background();
-
+ ctx.clearRect(0,0,W,H);background();
  for(let o of obstacles){
-  let w=55;
-  let gr=ctx.createLinearGradient(o.x,0,o.x+w,0);
-  gr.addColorStop(0,"#247d8e");gr.addColorStop(.5,"#64d6d0");gr.addColorStop(1,"#245c89");
+  let gr=ctx.createLinearGradient(o.x,0,o.x+o.w,0);
+  gr.addColorStop(0,"#216d83");gr.addColorStop(.5,"#72e1d6");gr.addColorStop(1,"#245b8c");
   ctx.fillStyle=gr;
-  roundRect(o.x,o.top-900,w,900,13);
-  roundRect(o.x,o.bottom,w,900,13);
-  ctx.fillStyle="#b3ffff";
-  roundRect(o.x-5,o.top-20,w+10,20,7);
-  roundRect(o.x-5,o.bottom,w+10,20,7);
+  round(o.x,o.top-1000,o.w,1000,12);
+  round(o.x,o.bottom,o.w,1000,12);
+  ctx.fillStyle="#b9ffff";
+  round(o.x-5,o.top-17,o.w+10,17,7);
+  round(o.x-5,o.bottom,o.w+10,17,7);
  }
-
  for(let b of boxes){
   ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rotation);
-  ctx.shadowColor="#ffe77b";ctx.shadowBlur=20;
-  ctx.fillStyle="#f4ae45";roundRect(-14,-14,28,28,5);
-  ctx.shadowBlur=0;
-  ctx.fillStyle="#fff0a5";ctx.fillRect(-3,-14,6,28);ctx.fillRect(-14,-3,28,6);
+  ctx.shadowColor="#ffe77b";ctx.shadowBlur=18;
+  ctx.fillStyle="#edaa3e";round(-13,-13,26,26,5);
+  ctx.shadowBlur=0;ctx.fillStyle="#fff1a6";
+  ctx.fillRect(-3,-13,6,26);ctx.fillRect(-13,-3,26,6);
+  ctx.strokeStyle="#9b5c2a";ctx.lineWidth=1.5;
+  ctx.strokeRect(-13,-13,26,26);
   ctx.restore();
  }
- drawBird();
-
+ if(bird){
+  if(bird.invulnerable>frame&&Math.floor(frame/7)%2===0)ctx.globalAlpha=.4;
+  drawBird();ctx.globalAlpha=1;
+ }
  for(let p of particles){
   ctx.globalAlpha=p.life/35;ctx.fillStyle=p.color;
   ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();
  }
  ctx.globalAlpha=1;
 }
-
-function roundRect(x,y,w,h,r){
- ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
-}
-
 function loop(){update();draw();requestAnimationFrame(loop)}
-reset();loop();
+menu();loop();
 </script>
 </body>
 </html>
